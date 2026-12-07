@@ -884,6 +884,39 @@
 <script>
     const URL_GOOGLE_SHEETS = "https://script.google.com/macros/s/AKfycbwh82QT2i7FkTpCHwgBPuGfZbhnpHt4kQ78a5Mn3RAoTEF5gUHzNzJAW_J7kzUx-JBzhQ/exec";
 
+    // Llamada única al Apps Script: agrega la clave de acceso y la pide si el servidor la rechaza.
+    // La clave se guarda solo en este navegador (no queda escrita en el código).
+    async function llamarServidor(datos, metodo = "GET", reintentar = true) {
+        const claveUsada = localStorage.getItem("vortice_clave") || "";
+        let res;
+        if (metodo === "GET") {
+            const params = new URLSearchParams({ ...datos, clave: claveUsada });
+            res = await fetch(`${URL_GOOGLE_SHEETS}?${params}`);
+        } else {
+            res = await fetch(URL_GOOGLE_SHEETS, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({ ...datos, clave: claveUsada })
+            });
+        }
+        if (!res.ok) throw new Error(`el servidor respondió ${res.status}`);
+        const data = await res.json();
+
+        if (data && data.codigo === "CLAVE_INVALIDA" && reintentar) {
+            // Si otra consulta ya pidió la clave mientras tanto, solo se reintenta
+            if ((localStorage.getItem("vortice_clave") || "") === claveUsada) {
+                const nueva = prompt("🔒 Escribe la clave de acceso del punto de venta:");
+                if (!nueva) throw new Error("se necesita la clave de acceso");
+                localStorage.setItem("vortice_clave", nueva.trim());
+            }
+            return llamarServidor(datos, metodo, false);
+        }
+        if (data && data.status === "error") {
+            throw new Error(data.message || "error del servidor");
+        }
+        return data;
+    }
+
     // ===== HELADOS: cambia aquí los nombres y los recargos =====
     const HELADOS = {
         natural:    "Helado Natural",
@@ -1164,8 +1197,7 @@
         display.textContent = "Consultando...";
 
         try {
-            const res = await fetch(`${URL_GOOGLE_SHEETS}?accion=corteHoy`);
-            const data = await res.json();
+            const data = await llamarServidor({ accion: "corteHoy" });
 
             if (data.totalGastos === undefined) {
                 alert("⚠️ El Apps Script no está actualizado: el corte no incluye gastos. Publica una nueva versión.");
@@ -1266,13 +1298,7 @@
         };
 
         try {
-            const res = await fetch(URL_GOOGLE_SHEETS, {
-                method: "POST",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(payload)
-            });
-
-            const data = await res.json();
+            const data = await llamarServidor(payload, "POST");
 
             if (data.status === "success") {
                 alert(`✅ Gasto registrado correctamente.\n🧾 Concepto: ${concepto}\n💵 Monto: $${monto.toFixed(2)} (${metodo})`);
@@ -1300,8 +1326,7 @@
         tbody.innerHTML = `<tr><td colspan="4" class="text-center">Cargando gastos de hoy...</td></tr>`;
 
         try {
-            const res = await fetch(`${URL_GOOGLE_SHEETS}?accion=gastosHoy`);
-            const data = await res.json();
+            const data = await llamarServidor({ accion: "gastosHoy" });
 
             const lista = data.gastos || [];
             const gastosEf = Number(data.gastosEfectivo) || 0;
@@ -1340,8 +1365,7 @@
         document.getElementById("stockCroissantDisplay").textContent = "...";
         document.getElementById("stockBolsasHeladoDisplay").textContent = "...";
         try {
-            let res = await fetch(URL_GOOGLE_SHEETS);
-            let data = await res.json();
+            const data = await llamarServidor({ accion: "inventario" });
 
             stockVortices = parseFloat(data.vortices ?? data.vortice) || 0;
             stockGalletas = parseInt(data.cookies ?? data.cookie) || 0;
@@ -1387,21 +1411,7 @@
         };
 
         try {
-            const res = await fetch(URL_GOOGLE_SHEETS, {
-                method: "POST",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(payload)
-            });
-
-            if (!res.ok) {
-                throw new Error(`el servidor respondió ${res.status}`);
-            }
-
-            let data = null;
-            try { data = await res.json(); } catch (_) { /* respuesta sin JSON */ }
-            if (data && data.status && data.status !== "success") {
-                throw new Error(data.message || "el servidor rechazó el cambio");
-            }
+            await llamarServidor(payload, "POST");
 
             if (tipo === 'vortice') stockVortices = nuevoValor;
             if (tipo === 'cookie') stockGalletas = nuevoValor;
@@ -1864,13 +1874,7 @@
         };
 
         try {
-            let res = await fetch(URL_GOOGLE_SHEETS, {
-                method: "POST",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(payload)
-            });
-
-            let data = await res.json();
+            const data = await llamarServidor(payload, "POST");
 
             if (data.status === "success") {
                 agregarComandaKDS(data.numOrden, payloadItems);
