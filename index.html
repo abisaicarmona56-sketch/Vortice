@@ -626,7 +626,7 @@
                 </div>
                 <div class="form-group" id="groupConoTopping" style="display:none;">
                     <label>Topping Especial Incluido</label>
-                    <select id="conoToppingSelect" class="select-topping-general"></select>
+                    <select id="conoToppingSelect"></select>
                 </div>
             </div>
 
@@ -644,6 +644,7 @@
                         <option value="Nuez trozada">Nuez trozada</option>
                         <option value="Almendra fileteada">Almendra fileteada</option>
                         <option value="Chispas hallowen">Chispas hallowen</option>
+                        <option value="Sin topping">Sin topping</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -997,38 +998,58 @@
         }
     };
 
+    // Toppings: "precio" es el recargo cuando se pide como topping extra
     const LISTA_TOPPINGS_COMPLETA = [
-        { val: "Ninguno", text: "Ninguno" },
-        { val: "Chispas de chocolate", text: "Chispas de chocolate (+ $10.00)" },
-        { val: "Chispas de colores", text: "Chispas de colores (+ $10.00)" },
-        { val: "Chispas de yogurt", text: "Chispas de yogurt (+ $10.00)" },
-        { val: "Nuez trozada", text: "Nuez trozada (+ $10.00)" },
-        { val: "Almendra fileteada", text: "Almendra fileteada (+ $10.00)" },
-        { val: "Galleta Lotus", text: "Galleta Lotus (+ $10.00)" },
-        { val: "Galleta Oreo", text: "Galleta Oreo (+ $10.00)" },
-        { val: "Bomboncitos de chocolate", text: "Bomboncitos (+ $10.00)" },
-        { val: "Mermelada de Fresa", text: "Mermelada de Fresa (+ $10.00)" },
-        { val: "Mermelada de Kiwi", text: "Mermelada de Kiwi (+ $10.00)" },
-        { val: "Mermelada de Maracuyá", text: "Mermelada de Maracuyá (+ $10.00)" },
-        { val: "Mermelada de Moras", text: "Mermelada de Moras (+ $10.00)" },
-        { val: "Mermelada de Mango", text: "Mermelada de Mango (+ $10.00)" },
-        { val: "Untado Nutella", text: "Untado Nutella (+ $10.00)" },
-        { val: "Untado Chocolate Abuelita", text: "Untado Choc. Abuelita (+ $10.00)" },
-        { val: "Untado Lechera", text: "Untado Lechera (+ $10.00)" },
-        { val: "Untado Lotus", text: "Untado Lotus (+ $10.00)" },
-        { val: "Untado Crema de Pistache", text: "Untado Pistache (+ $10.00)" },
-        { val: "Chispas hallowen", text: "Chispas hallowen (+ $10.00)" },
-        { val: "Kinder delice", text: "Kinder delice (+ $15.00)" }
+        { val: "Ninguno", text: "Ninguno", precio: 0 },
+        { val: "Chispas de chocolate", text: "Chispas de chocolate", precio: 10 },
+        { val: "Chispas de colores", text: "Chispas de colores", precio: 10 },
+        { val: "Chispas de yogurt", text: "Chispas de yogurt", precio: 10 },
+        { val: "Nuez trozada", text: "Nuez trozada", precio: 10 },
+        { val: "Almendra fileteada", text: "Almendra fileteada", precio: 10 },
+        { val: "Galleta Lotus", text: "Galleta Lotus", precio: 10 },
+        { val: "Galleta Oreo", text: "Galleta Oreo", precio: 10 },
+        { val: "Bomboncitos de chocolate", text: "Bomboncitos", precio: 10 },
+        { val: "Mermelada de Fresa", text: "Mermelada de Fresa", precio: 10 },
+        { val: "Mermelada de Kiwi", text: "Mermelada de Kiwi", precio: 10 },
+        { val: "Mermelada de Maracuyá", text: "Mermelada de Maracuyá", precio: 10 },
+        { val: "Mermelada de Moras", text: "Mermelada de Moras", precio: 10 },
+        { val: "Mermelada de Mango", text: "Mermelada de Mango", precio: 10 },
+        { val: "Untado Nutella", text: "Untado Nutella", precio: 10 },
+        { val: "Untado Chocolate Abuelita", text: "Untado Choc. Abuelita", precio: 10 },
+        { val: "Untado Lechera", text: "Untado Lechera", precio: 10 },
+        { val: "Untado Lotus", text: "Untado Lotus", precio: 10 },
+        { val: "Untado Crema de Pistache", text: "Untado Pistache", precio: 10 },
+        { val: "Chispas hallowen", text: "Chispas hallowen", precio: 10 },
+        { val: "Kinder delice", text: "Kinder delice", precio: 15 }
     ];
+
+    // Recargo de un topping extra según la lista (0 si es "Ninguno" o no existe)
+    function precioTopping(val) {
+        const t = LISTA_TOPPINGS_COMPLETA.find(item => item.val === val);
+        return t ? t.precio : 0;
+    }
 
     let carrito = [];
     let stockVortices = 0;
     let stockGalletas = 0;
     let stockCroissants = 0;
     let stockBolsasHelado = 0;
+    let inventarioCargado = false;
 
     let productoActual = "";
-    let comandas = JSON.parse(localStorage.getItem("vortice_comandas") || "[]");
+    let comandas = cargarComandasGuardadas();
+
+    // Lee las comandas guardadas; si están dañadas empieza vacío en vez de romper la página
+    function cargarComandasGuardadas() {
+        try {
+            const datos = JSON.parse(localStorage.getItem("vortice_comandas") || "[]");
+            return Array.isArray(datos) ? datos : [];
+        } catch (e) {
+            console.error("Comandas guardadas dañadas, se reinician:", e);
+            localStorage.removeItem("vortice_comandas");
+            return [];
+        }
+    }
 
     window.onload = function() {
         renderCatalogoNav();
@@ -1038,9 +1059,19 @@
             LISTA_TOPPINGS_COMPLETA.forEach(item => {
                 let opt = document.createElement("option");
                 opt.value = item.val;
-                opt.textContent = item.text;
+                opt.textContent = item.precio > 0 ? `${item.text} (+ $${item.precio.toFixed(2)})` : item.text;
                 select.appendChild(opt);
             });
+        });
+
+        // Topping del Cono Especial: va incluido en el precio, se muestra sin recargo
+        const conoToppingSelect = document.getElementById("conoToppingSelect");
+        conoToppingSelect.innerHTML = "";
+        LISTA_TOPPINGS_COMPLETA.filter(item => item.val !== "Ninguno").forEach(item => {
+            let opt = document.createElement("option");
+            opt.value = item.val;
+            opt.textContent = item.text;
+            conoToppingSelect.appendChild(opt);
         });
 
         // Selects de helado generados desde la variable HELADOS
@@ -1109,7 +1140,7 @@
         const ahora = new Date();
         const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
         const fechaTexto = ahora.toLocaleDateString('es-ES', opciones);
-        const horas = ahora.getHours();
+        const horas = String(ahora.getHours()).padStart(2, '0');
         const minutos = String(ahora.getMinutes()).padStart(2, '0');
         const segundos = String(ahora.getSeconds()).padStart(2, '0');
         return `${fechaTexto} a las ${horas}:${minutos}:${segundos}`;
@@ -1286,7 +1317,7 @@
                     const etiquetaMetodo = g.metodo === "Efectivo" ? "💵 Efectivo de caja" : "💳 Tarjeta";
                     return `
                         <tr>
-                            <td>${hora}</td>
+                            <td>${escaparHTML(hora)}</td>
                             <td><strong>${escaparHTML(g.concepto)}</strong></td>
                             <td>${etiquetaMetodo}</td>
                             <td class="text-right">$${Number(g.monto).toFixed(2)}</td>
@@ -1316,9 +1347,13 @@
             stockGalletas = parseInt(data.cookies ?? data.cookie) || 0;
             stockCroissants = parseInt(data.croissants ?? data.croissant ?? data.panMuerto) || 0;
             stockBolsasHelado = parseInt(data.bolsasHelado) || 0;
+            inventarioCargado = true;
             renderStock();
         } catch (e) {
             console.error("Error al obtener inventario", e);
+            inventarioCargado = false;
+            ["stockVorticeDisplay", "stockCookieDisplay", "stockCroissantDisplay", "stockBolsasHeladoDisplay"]
+                .forEach(id => document.getElementById(id).textContent = "⚠️ Sin conexión");
         }
     }
 
@@ -1352,11 +1387,21 @@
         };
 
         try {
-            await fetch(URL_GOOGLE_SHEETS, {
+            const res = await fetch(URL_GOOGLE_SHEETS, {
                 method: "POST",
                 headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify(payload)
             });
+
+            if (!res.ok) {
+                throw new Error(`el servidor respondió ${res.status}`);
+            }
+
+            let data = null;
+            try { data = await res.json(); } catch (_) { /* respuesta sin JSON */ }
+            if (data && data.status && data.status !== "success") {
+                throw new Error(data.message || "el servidor rechazó el cambio");
+            }
 
             if (tipo === 'vortice') stockVortices = nuevoValor;
             if (tipo === 'cookie') stockGalletas = nuevoValor;
@@ -1375,6 +1420,10 @@
     }
 
     async function descontarUnaBolsaHelado() {
+        if (!inventarioCargado) {
+            alert("⚠️ El inventario no está cargado. Presiona \"🔄 Sincronizar\" primero.");
+            return;
+        }
         if (stockBolsasHelado <= 0) {
             alert("⚠️ El stock de bolsas de helado ya es 0.");
             return;
@@ -1510,8 +1559,8 @@
         const variante = document.getElementById("varianteSelect").value;
         const cantidad = parseInt(document.getElementById("cantidadInput").value);
 
-        if (!variante || cantidad <= 0) {
-            alert("Por favor selecciona una opción válida.");
+        if (!variante || isNaN(cantidad) || cantidad <= 0) {
+            alert("Por favor selecciona una opción y una cantidad válida (1 o más).");
             return;
         }
 
@@ -1543,8 +1592,9 @@
             detalles.push(`Top: ${top}`);
 
             if (topExtra !== "Ninguno") {
-                precio += 10;
-                detalles.push(`Extra: ${topExtra} (+$10)`);
+                const recargo = precioTopping(topExtra);
+                precio += recargo;
+                detalles.push(`Extra: ${topExtra} (+$${recargo})`);
             }
             if (vasoExtra === "Con Vaso Extra") {
                 precio += 5;
@@ -1571,8 +1621,9 @@
             detalles.push(`Top: ${top}`);
 
             if (topExtra !== "Ninguno") {
-                precio += 10;
-                detalles.push(`Extra: ${topExtra} (+$10)`);
+                const recargo = precioTopping(topExtra);
+                precio += recargo;
+                detalles.push(`Extra: ${topExtra} (+$${recargo})`);
             }
             toppingExtra = detalles.join(" / ");
         } else if (prod === "Sundae") {
@@ -1600,8 +1651,9 @@
                 extrasArray.push(`Fruta Extra: ${extraFruta} (+$10)`);
             }
             if (topExtra !== "Ninguno") {
-                precio += 10;
-                extrasArray.push(`Topping Extra: ${topExtra} (+$10)`);
+                const recargo = precioTopping(topExtra);
+                precio += recargo;
+                extrasArray.push(`Topping Extra: ${topExtra} (+$${recargo})`);
             }
             if (vasoExtra === "Con Vaso Extra") {
                 precio += 5;
@@ -1635,8 +1687,9 @@
             extrasArray.push(`Topping: ${topIncluido}`);
 
             if (topExtra !== "Ninguno") {
-                precio += 10;
-                extrasArray.push(`Top Extra: ${topExtra} (+$10)`);
+                const recargo = precioTopping(topExtra);
+                precio += recargo;
+                extrasArray.push(`Top Extra: ${topExtra} (+$${recargo})`);
             }
             toppingExtra = extrasArray.join(" / ");
         } else if (prod === "Frappé") {
@@ -1658,12 +1711,6 @@
             if (heladoExtra === "Con Helado Suave") {
                 precio += 15;
                 detallesExtras.push("Helado Suave Extra (+ $15)");
-            } else if (heladoExtra === "Con Helado Taro") {
-                precio += 25;
-                detallesExtras.push("Helado Taro Extra (+ $25)");
-            } else if (heladoExtra === "Con Helado Combinado") {
-                precio += 30;
-                detallesExtras.push("Helado Combinado Extra (+ $30)");
             }
 
             if (shot === "Con Shot Extra") {
@@ -1747,6 +1794,11 @@
     async function registrarEnGoogleSheets() {
         if (carrito.length === 0) {
             alert("El carrito está vacío.");
+            return;
+        }
+
+        if (!inventarioCargado) {
+            alert("⚠️ No se pudo cargar el inventario de la nube, por eso no se puede validar el stock.\nRevisa la conexión y presiona \"🔄 Sincronizar\" en el Mini Inventario antes de cobrar.");
             return;
         }
 
