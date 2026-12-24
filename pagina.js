@@ -11,7 +11,7 @@
   // Los textos de datos.js se escriben siempre como texto, nunca como código
   const t = texto => String(texto ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const pesos = n => `$${Number(n).toLocaleString("es-MX")}`;
-  const listar = nombres => nombres.length < 2 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+  const listar = nombres => nombres.length < 2 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
   const minuscula = s => s.charAt(0).toLowerCase() + s.slice(1);
 
   /* ---------- Portada: funciona aunque falle lo demás ---------- */
